@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package shop.v1;
+
+option go_package = "example.com/shop/proto/shop/v1;shopv1";
+
+message Order {
+  string id = 1;
+  string customer_id = 2;
+  repeated LineItem items = 3;
+  int64 total_cents = 4;
+  string coupon_code = 5;
+}
+
+message LineItem {
+  string sku = 1;
+  int64 quantity = 2;
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc WatchOrder(GetOrderRequest) returns (stream Order);
+}

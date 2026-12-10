@@ -1,0 +1,14 @@
+{
+  "name": "genstale-marketplace",
+  "description": "Marketplace for genstale, which finds Go generated code that no longer matches its source.",
+  "owner": {
+    "name": "Giulliano Macedo"
+  },
+  "plugins": [
+    {
+      "name": "genstale",
+      "source": "./",
+      "description": "Find Go generated code that no longer matches its source, without running the generators: .pb.go and _grpc.pb.go files against their .proto files, stringer output against the constants, and controller-gen or deepcopy-gen DeepCopyInto methods against the struct fields."
+    }
+  ]
+}

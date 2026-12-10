@@ -48,12 +48,13 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	var includes, skips multiFlag
 	fail := fs.Bool("fail", false, "exit 1 when a generated file is stale")
 	asJSON := fs.Bool("json", false, "print the result as JSON")
+	format := fs.String("format", "text", "output format: text, json or markdown")
 	tags := fs.String("tags", "", "build tags for loading Go packages (comma-separated)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	fs.Var(&includes, "I", "a .proto import root (repeatable); checked before searching the scanned directories")
 	fs.Var(&skips, "skip", "skip generated files whose path or base name matches this glob (repeatable)")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: genstale [-fail] [-json] [-I dir]... [-skip glob]... [-tags list] [path ...]")
+		fmt.Fprintln(stderr, "usage: genstale [-fail] [-json] [-format text|json|markdown] [-I dir]... [-skip glob]... [-tags list] [path ...]")
 		fmt.Fprintln(stderr, "\nChecks committed Go generated code against its sources without running the generators.")
 		fmt.Fprintln(stderr, "Paths are directories (searched recursively) or generated files; the default is \".\".")
 		fmt.Fprintln(stderr, "\nExit codes: 0 done, 1 stale files found with -fail, 2 bad usage, 3 the result can't be trusted.")
@@ -69,6 +70,16 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 	if *showVersion {
 		fmt.Fprintln(stdout, "genstale", version)
 		return exitOK
+	}
+	outFormat := *format
+	if *asJSON {
+		outFormat = "json"
+	}
+	switch outFormat {
+	case "text", "json", "markdown":
+	default:
+		fmt.Fprintf(stderr, "genstale: bad -format %q (want text, json or markdown)\n", *format)
+		return exitUsage
 	}
 	paths := fs.Args()
 	if len(paths) == 0 {
@@ -102,12 +113,15 @@ func run(args []string, stdout, stderr io.Writer) (code int) {
 		fmt.Fprintf(stderr, "genstale: %v\n", err)
 		return exitUntrusted
 	}
-	if *asJSON {
+	switch outFormat {
+	case "json":
 		if err := writeJSON(stdout, r); err != nil {
 			fmt.Fprintf(stderr, "genstale: %v\n", err)
 			return exitUntrusted
 		}
-	} else {
+	case "markdown":
+		writeMarkdown(stdout, r)
+	default:
 		writeText(stdout, r)
 	}
 	switch {

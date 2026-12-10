@@ -113,7 +113,7 @@ A generated file cut off partway gives no result and exit 3, with or without `-f
 
 ## Usage
 
-    genstale [-fail] [-json] [-I dir]... [-skip glob]... [-tags list] [path ...]
+    genstale [-fail] [-json] [-format text|json|markdown] [-I dir]... [-skip glob]... [-tags list] [path ...]
 
 - Paths are directories, searched recursively (skipping `vendor`, `testdata`, `node_modules` and names starting with `.` or `_`), or generated files. The default is the current directory.
 - A generated file is one with Go's `// Code generated ... DO NOT EDIT.` line before its package clause. genstale checks files from protoc-gen-go (all versions, including golang/protobuf's), protoc-gen-gogo, protoc-gen-go-grpc, `golang.org/x/tools/cmd/stringer`, controller-gen and deepcopy-gen. Other generated files are counted and listed as not checked.
@@ -121,6 +121,7 @@ A generated file cut off partway gives no result and exit 3, with or without `-f
 - stringer and deepcopy packages are type-checked with `go list -export`, so their dependencies must be downloaded. `-tags` passes build tags.
 - `-skip glob` leaves out generated files whose path or base name matches, or that are under a directory with that name. Use it for code generated from sources in another repository.
 - `-fail` exits 1 when a file is stale. `-json` prints every file with its status, findings and the reason it couldn't be checked.
+- `-format markdown` prints the same result as a PR comment: a `## genstale:` summary and one `### path (stale)` or `### path (unchecked)` heading per file with its findings or reason and a regenerate hint. The default text output and `-json` are unchanged.
 - Exit code 2 means bad usage. **Exit code 3 means the result can't be trusted**, with or without `-fail`: no generated files, none from a generator genstale checks, or any file it should check but couldn't. Reasons include an empty, unreadable or cut-off generated file, a `.proto` that isn't found, is empty or doesn't compile, a missing import, a package that doesn't compile, and a stringer flag it doesn't know. It prints a result for the other files, and an `UNCHECKED` line with the reason for each of these.
 
 ## What it compares

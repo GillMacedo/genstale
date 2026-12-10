@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -134,6 +135,39 @@ func writeText(w io.Writer, r *report) {
 	}
 	if r.Problem != "" {
 		fmt.Fprintf(w, "\ngenstale: %s.\n", r.Problem)
+	}
+}
+
+// writeMarkdown prints the same result as a GitHub comment: one heading per
+// stale or unchecked file, its findings or reason underneath, and a
+// regenerate hint.
+func writeMarkdown(w io.Writer, r *report) {
+	fmt.Fprintf(w, "## genstale: %d stale, %d up to date, %d unchecked\n", r.Stale, r.Checked, r.Refused)
+	if r.Stale == 0 && r.Refused == 0 && len(r.Files) > 0 {
+		fmt.Fprintln(w, "All match their sources.")
+	}
+	for _, f := range r.Files {
+		if f.Status != statusStale && f.Status != statusUnchecked {
+			continue
+		}
+		fmt.Fprintf(w, "\n### `%s` (%s)\n", filepath.ToSlash(f.Path), f.Status)
+		if f.Status == statusStale {
+			for _, m := range f.Findings {
+				fmt.Fprintf(w, "- %s\n", m)
+			}
+			fmt.Fprintf(w, "\nRegenerate it%s.\n", regenHint(f))
+		} else {
+			fmt.Fprintf(w, "- %s\n", f.Reason)
+		}
+	}
+	if len(r.Other) > 0 {
+		fmt.Fprintf(w, "\nNot checked, no check for these generators: %s.\n", countList(r.Other))
+	}
+	if len(r.Skipped) > 0 {
+		fmt.Fprintf(w, "Skipped with -skip: %s.\n", strings.Join(r.Skipped, ", "))
+	}
+	if r.Problem != "" {
+		fmt.Fprintf(w, "\n> genstale: %s.\n", r.Problem)
 	}
 }
 

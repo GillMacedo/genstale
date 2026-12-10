@@ -168,6 +168,71 @@ func TestJSON(t *testing.T) {
 	}
 }
 
+func TestMarkdown(t *testing.T) {
+	dir := filepath.Join(examples(t), "shop")
+	out, code := run(t, dir, "-format", "markdown")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	for _, want := range []string{
+		"## genstale: 4 stale, 0 up to date, 0 unchecked",
+		"### `api/v1alpha1/zz_generated.deepcopy.go` (stale)",
+		"- OrderSpec.DeepCopyInto doesn't copy field GiftWrap (*GiftWrap)",
+		"Regenerate it with controller-gen.",
+		"### `order/status_string.go` (stale)",
+		"- type Status: constant StatusRefunded = 3 is not in the generated code",
+		"Regenerate it with stringer",
+		"### `proto/shop/v1/orders.pb.go` (stale)",
+		"- field Order.coupon_code = 5: in orders.proto, not in the generated code",
+		"Regenerate it (it was made with protoc-gen-go",
+		"### `proto/shop/v1/orders_grpc.pb.go` (stale)",
+		"- rpc Orders.WatchOrder (server streaming): in orders.proto, not in the",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("markdown lacks %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "STALE") || strings.Contains(out, "UNCHECKED") {
+		t.Errorf("markdown still uses the text markers:\n%s", out)
+	}
+	// The other two formats must be unchanged.
+	if txt, _ := run(t, dir); !strings.Contains(txt, "STALE") {
+		t.Errorf("text output lost the STALE marker:\n%s", txt)
+	}
+	if js, _ := run(t, dir, "-json"); !strings.Contains(js, `"stale": 4`) {
+		t.Errorf("json output changed:\n%s", js)
+	}
+}
+
+// A cut-off generated file is unchecked, and markdown shows it as such.
+func TestMarkdownUnchecked(t *testing.T) {
+	dir := copyDir(t, filepath.Join(examples(t), "shop"))
+	broken := filepath.Join(dir, "api/v1alpha1/zz_generated.deepcopy.go")
+	b, err := os.ReadFile(broken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(broken, b[:len(b)/2], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, code := run(t, dir, "-format", "markdown")
+	// An unchecked file makes the result untrusted, which exits 3 even
+	// without -fail, but the markdown is still printed.
+	if code != 3 {
+		t.Fatalf("exit %d, want 3 (untrusted)\n%s", code, out)
+	}
+	for _, want := range []string{
+		"## genstale: 3 stale, 0 up to date, 1 unchecked",
+		"### `api/v1alpha1/zz_generated.deepcopy.go` (unchecked)",
+		"it doesn't end with a newline",
+		"### `order/status_string.go` (stale)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("markdown lacks %q\n%s", want, out)
+		}
+	}
+}
+
 // Every way an input can be broken. None may give a clean result or exit 0
 // or 1: the input can't be trusted, so genstale must exit 3.
 var breakers = map[string]func(b []byte) []byte{
